@@ -12,7 +12,13 @@ jobs:
       - name: Generate project
         run: brew install xcodegen && cd app && xcodegen
       - name: Build
-        run: cd app && xcodebuild -project BloodStore.xcodeproj -scheme BloodStore -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+        run: |
+          cd app
+          set -o pipefail
+          xcodebuild -project BloodStore.xcodeproj -scheme BloodStore -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee xcode.log || {
+            grep -E "error:" xcode.log | sort -u | head -10 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Pack IPA
         run: mkdir Payload && cp -R app/build/Build/Products/Release-iphoneos/BloodStore.app Payload/ && zip -qry BloodStore.ipa Payload
       - uses: actions/upload-artifact@v4
